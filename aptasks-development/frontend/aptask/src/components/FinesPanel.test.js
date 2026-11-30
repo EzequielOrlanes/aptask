@@ -1,5 +1,12 @@
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import FinesPanel, { parseFineAmount } from "./FinesPanel";
+import { compressImage, PhotoError } from "../utils/compressImage";
+
+// jsdom não decodifica imagens nem tem canvas.
+jest.mock("../utils/compressImage", () => ({
+  compressImage: jest.fn(),
+  PhotoError: class PhotoError extends Error {},
+}));
 
 const residents = [
   { id: "r-ana", name: "Ana" },
@@ -36,7 +43,33 @@ describe("parseFineAmount", () => {
   });
 });
 
+function fillForm({ receiver = "r-bia", amount = "5", description = "Louça na pia" } = {}) {
+  fireEvent.change(screen.getByLabelText("Morador"), { target: { value: receiver } });
+  fireEvent.change(screen.getByLabelText("Valor (R$)"), { target: { value: amount } });
+  fireEvent.change(screen.getByLabelText("Descrição"), { target: { value: description } });
+}
+
+const choosePhoto = file => fireEvent.change(screen.getByLabelText("Foto (opcional)"), { target: { files: [file] } });
+const photoFile = new File(["conteudo"], "prova.png", { type: "image/png" });
+
 describe("FinesPanel", () => {
+  // jsdom não implementa URLs de objeto.
+  beforeEach(() => {
+    URL.createObjectURL = jest.fn(() => "blob:previa");
+    URL.revokeObjectURL = jest.fn();
+  });
+
+  it("previews the chosen photo until it is removed", () => {
+    renderPanel();
+
+    choosePhoto(photoFile);
+    expect(screen.getByRole("img", { name: "Pré-visualização da foto" })).toHaveAttribute("src", "blob:previa");
+
+    fireEvent.click(screen.getByRole("button", { name: "Remover foto" }));
+    expect(screen.queryByRole("img", { name: "Pré-visualização da foto" })).not.toBeInTheDocument();
+    expect(URL.revokeObjectURL).toHaveBeenCalledWith("blob:previa");
+  });
+
   it("separates received fines from fines applied by the resident", () => {
     renderPanel();
 
@@ -55,7 +88,7 @@ describe("FinesPanel", () => {
     expect(await screen.findByText("Multa marcada como paga.")).toBeInTheDocument();
   });
 
-  it("keeps the apply button disabled until a resident and a valid amount are chosen", () => {
+  it("keeps the apply button disabled until resident, valid amount and description are filled", () => {
     renderPanel();
     const button = screen.getByRole("button", { name: "Aplicar multa" });
 
@@ -69,6 +102,12 @@ describe("FinesPanel", () => {
     expect(screen.getByRole("alert")).toHaveTextContent("maior que zero");
 
     fireEvent.change(screen.getByLabelText("Valor (R$)"), { target: { value: "7,5" } });
+    expect(button).toBeDisabled();
+
+    fireEvent.change(screen.getByLabelText("Descrição"), { target: { value: "   " } });
+    expect(button).toBeDisabled();
+
+    fireEvent.change(screen.getByLabelText("Descrição"), { target: { value: "Louça na pia" } });
     expect(button).toBeEnabled();
   });
 
@@ -80,24 +119,73 @@ describe("FinesPanel", () => {
     expect(options).not.toContain("Ana");
   });
 
-  it("submits the chosen receiver and numeric amount, then clears the form", async () => {
+  it("submits receiver, numeric amount and trimmed description, then clears the form", async () => {
     const { onApplyFine } = renderPanel();
 
-    fireEvent.change(screen.getByLabelText("Morador"), { target: { value: "r-caio" } });
-    fireEvent.change(screen.getByLabelText("Valor (R$)"), { target: { value: "2,5" } });
+    fillForm({ receiver: "r-caio", amount: "2,5", description: "  Lixo na sala  " });
     fireEvent.click(screen.getByRole("button", { name: "Aplicar multa" }));
 
-    await waitFor(() => expect(onApplyFine).toHaveBeenCalledWith({ receiverId: "r-caio", amount: 2.5 }));
+    await waitFor(() => expect(onApplyFine).toHaveBeenCalledWith({ receiverId: "r-caio", amount: 2.5, description: "Lixo na sala", photo: undefined }));
     expect(await screen.findByText("Multa registrada.")).toBeInTheDocument();
     expect(screen.getByLabelText("Valor (R$)")).toHaveValue("");
+    expect(screen.getByLabelText("Descrição")).toHaveValue("");
+    expect(compressImage).not.toHaveBeenCalled();
+  });
+
+  it("sends the compressed photo", async () => {
+    const compressed = new Blob(["menor"], { type: "image/jpeg" });
+    compressImage.mockResolvedValue(compressed);
+    const { onApplyFine } = renderPanel();
+
+    fillForm();
+    choosePhoto(photoFile);
+    fireEvent.click(screen.getByRole("button", { name: "Aplicar multa" }));
+
+    await waitFor(() => expect(onApplyFine).toHaveBeenCalledWith(expect.objectContaining({ photo: compressed })));
+    expect(compressImage).toHaveBeenCalledWith(photoFile);
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Remover foto" })).not.toBeInTheDocument());
+  });
+
+  it("does not register the fine when the photo cannot be read", async () => {
+    compressImage.mockRejectedValue(new PhotoError("Não foi possível abrir essa foto."));
+    const { onApplyFine } = renderPanel();
+
+    fillForm();
+    choosePhoto(photoFile);
+    fireEvent.click(screen.getByRole("button", { name: "Aplicar multa" }));
+
+    expect(await screen.findByText("Não foi possível abrir essa foto.")).toBeInTheDocument();
+    expect(onApplyFine).not.toHaveBeenCalled();
+    expect(screen.getByLabelText("Descrição")).toHaveValue("Louça na pia");
+  });
+
+  it("drops the chosen photo when the resident removes it", async () => {
+    compressImage.mockClear();
+    const { onApplyFine } = renderPanel();
+
+    fillForm();
+    choosePhoto(photoFile);
+    fireEvent.click(screen.getByRole("button", { name: "Remover foto" }));
+    fireEvent.click(screen.getByRole("button", { name: "Aplicar multa" }));
+
+    await waitFor(() => expect(onApplyFine).toHaveBeenCalledWith(expect.objectContaining({ photo: undefined })));
+    expect(compressImage).not.toHaveBeenCalled();
+  });
+
+  it("shows the description and a link to the photo of a fine", () => {
+    renderPanel({ fines: [{ ...fines[0], description: "Louça na pia", hasPhoto: true }] });
+
+    expect(screen.getByText("Louça na pia")).toBeInTheDocument();
+    const image = screen.getByRole("img", { name: "Foto da multa: Louça na pia" });
+    expect(image.getAttribute("src")).toMatch(/\/fines\/f1\/photo$/);
+    expect(image.closest("a")).toHaveAttribute("target", "_blank");
   });
 
   it("shows the backend error message when applying a fine fails", async () => {
     const error = { response: { data: { error: "O destinatário da multa não foi encontrado." } } };
     renderPanel({ onApplyFine: jest.fn().mockRejectedValue(error) });
 
-    fireEvent.change(screen.getByLabelText("Morador"), { target: { value: "r-bia" } });
-    fireEvent.change(screen.getByLabelText("Valor (R$)"), { target: { value: "5" } });
+    fillForm();
     fireEvent.click(screen.getByRole("button", { name: "Aplicar multa" }));
 
     expect(await screen.findByText("O destinatário da multa não foi encontrado.")).toBeInTheDocument();

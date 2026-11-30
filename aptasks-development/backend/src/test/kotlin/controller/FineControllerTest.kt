@@ -1,24 +1,33 @@
 package com.aptasks.controller
 
 import com.aptasks.config.GlobalExceptionHandler
+import com.aptasks.dto.fine.FineRequest
 import com.aptasks.dto.fine.FineResponse
 import com.aptasks.exception.FineNotFoundException
+import com.aptasks.exception.FinePhotoNotFoundException
 import com.aptasks.model.Fine
+import com.aptasks.model.FinePhoto
 import com.aptasks.service.FineService
 import io.mockk.every
 import io.mockk.just
 import io.mockk.runs
 import io.mockk.mockk
+import io.mockk.slot
 import io.mockk.verify
+import org.junit.jupiter.api.Assertions.assertArrayEquals
+import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.springframework.http.MediaType
+import org.springframework.mock.web.MockMultipartFile
 import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.delete
 import org.springframework.test.web.servlet.get
+import org.springframework.test.web.servlet.multipart
 import org.springframework.test.web.servlet.patch
 import org.springframework.test.web.servlet.post
 import org.springframework.test.web.servlet.setup.MockMvcBuilders
+import org.springframework.web.multipart.MaxUploadSizeExceededException
 import java.math.BigDecimal
 import java.time.LocalDateTime
 import java.util.UUID
@@ -172,11 +181,89 @@ class FineControllerTest {
         }
     }
 
+    @Test
+    fun `creates a fine with a photo from a multipart form`() {
+        val fine = storedFine()
+        val photo = byteArrayOf(1, 2, 3)
+        val request = slot<FineRequest>()
+        val received = slot<ByteArray>()
+        every { fineService.applyFine(capture(request), capture(received)) } returns fine
+
+        mockMvc.multipart("/fines") {
+            file(MockMultipartFile("photo", "prova.jpg", "image/jpeg", photo))
+            param("sender", fine.sender.toString())
+            param("receiver", fine.receiver.toString())
+            param("amount", "5.5")
+            param("description", "Louça na pia")
+        }.andExpect {
+            status { isOk() }
+            jsonPath("$.data.id") { value(fine.id.toString()) }
+        }
+
+        assertEquals(5.5, request.captured.amount)
+        assertEquals("Louça na pia", request.captured.description)
+        assertArrayEquals(photo, received.captured)
+    }
+
+    @Test
+    fun `creates a fine from a multipart form without a photo`() {
+        val fine = storedFine()
+        every { fineService.applyFine(any(), null) } returns fine
+
+        mockMvc.multipart("/fines") {
+            param("sender", fine.sender.toString())
+            param("receiver", fine.receiver.toString())
+            param("amount", "5")
+            param("description", "Louça na pia")
+        }.andExpect { status { isOk() } }
+
+        verify(exactly = 1) { fineService.applyFine(any(), null) }
+    }
+
+    @Test
+    fun `an upload over the limit returns payload too large`() {
+        every { fineService.applyFine(any()) } throws MaxUploadSizeExceededException(2L * 1024 * 1024)
+
+        mockMvc.post("/fines") {
+            contentType = MediaType.APPLICATION_JSON
+            content = validFineRequest()
+        }.andExpect {
+            status { isPayloadTooLarge() }
+            jsonPath("$.error") { value("A foto pode ter no máximo 2 MB.") }
+        }
+    }
+
+    @Test
+    fun `serves the photo of a fine with its content type`() {
+        val id = UUID.randomUUID()
+        val data = byteArrayOf(1, 2, 3)
+        every { fineService.findPhoto(id) } returns FinePhoto("image/png", data)
+
+        mockMvc.get("/fines/$id/photo").andExpect {
+            status { isOk() }
+            content { contentType("image/png") }
+            content { bytes(data) }
+            header { string("X-Content-Type-Options", "nosniff") }
+        }
+    }
+
+    @Test
+    fun `asking for the photo of a fine without one returns not found`() {
+        val id = UUID.randomUUID()
+        every { fineService.findPhoto(id) } throws FinePhotoNotFoundException(id)
+
+        mockMvc.get("/fines/$id/photo").andExpect {
+            status { isNotFound() }
+            jsonPath("$.success") { value(false) }
+        }
+    }
+
     private fun validFineRequest() = """
         {
           "sender": "${UUID.randomUUID()}",
           "receiver": "${UUID.randomUUID()}",
           "amount": 5.0,
+          "description": "Louça na pia",
           "timestamp": "2026-10-15T12:00:00"
         }
     """.trimIndent()

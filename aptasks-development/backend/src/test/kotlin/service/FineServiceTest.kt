@@ -3,11 +3,15 @@ package com.aptasks.service
 import com.aptasks.dto.fine.FineRequest
 import com.aptasks.dto.fine.FineResponse
 import com.aptasks.exception.FineNotFoundException
+import com.aptasks.exception.FinePhotoNotFoundException
 import com.aptasks.model.Fine
+import com.aptasks.model.FinePhoto
 import com.aptasks.model.User
 import com.aptasks.repository.FineRepository
 import com.aptasks.repository.UserRepository
 import io.mockk.every
+import io.mockk.just
+import io.mockk.runs
 import io.mockk.mockk
 import io.mockk.slot
 import io.mockk.verify
@@ -68,7 +72,7 @@ class FineServiceTest {
     @Test
     fun `rejects an invalid sender UUID without touching the repository`() {
         val error = assertThrows<IllegalArgumentException> {
-            service.applyFine(FineRequest(amount = 5.0, sender = "nao-é-uuid", receiver = receiver.id.toString()))
+            service.applyFine(FineRequest(amount = 5.0, sender = "nao-é-uuid", receiver = receiver.id.toString(), description = "Louça na pia"))
         }
 
         assertEquals("UUID do remetente (sender) é inválido.", error.message)
@@ -78,7 +82,7 @@ class FineServiceTest {
     @Test
     fun `rejects an invalid receiver UUID without touching the repository`() {
         val error = assertThrows<IllegalArgumentException> {
-            service.applyFine(FineRequest(amount = 5.0, sender = sender.id.toString(), receiver = "123"))
+            service.applyFine(FineRequest(amount = 5.0, sender = sender.id.toString(), receiver = "123", description = "Louça na pia"))
         }
 
         assertEquals("UUID do destinatário (receiver) é inválido.", error.message)
@@ -229,11 +233,90 @@ class FineServiceTest {
         assertEquals(CancelledFines(cancelled = 3, keptPaid = 0), service.cancelFinesBetween(receiver.id, from, to))
     }
 
+    @Test
+    fun `stores the trimmed description of a manual fine`() {
+        val result = service.applyFine(request().copy(description = "  Louça na pia  "))
+
+        assertEquals("Louça na pia", result.description)
+        assertFalse(result.isAutomatic)
+        verify(exactly = 0) { fines.insertPhoto(any(), any()) }
+    }
+
+    @Test
+    fun `rejects a manual fine without a description or with a too long one`() {
+        listOf(null, "", "   ", "a".repeat(501)).forEach { description ->
+            assertThrows<IllegalArgumentException>("description=$description") {
+                service.applyFine(request().copy(description = description))
+            }
+        }
+        verify(exactly = 0) { fines.insert(any()) }
+    }
+
+    @Test
+    fun `stores the photo with the type detected from its bytes`() {
+        val photos = mapOf(
+            "image/jpeg" to bytes(0xFF, 0xD8, 0xFF, 0xE0),
+            "image/png" to bytes(0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A),
+            "image/webp" to "RIFF0000WEBP".toByteArray()
+        )
+        photos.forEach { (contentType, data) ->
+            val stored = slot<FinePhoto>()
+            every { fines.insertPhoto(any(), capture(stored)) } just runs
+
+            val fine = service.applyFine(request(), data)
+
+            assertEquals(contentType, stored.captured.contentType)
+            verify(exactly = 1) { fines.insertPhoto(fine.id, stored.captured) }
+        }
+    }
+
+    @Test
+    fun `rejects empty, oversized and non-image photos without saving the fine`() {
+        val oversized = bytes(0xFF, 0xD8, 0xFF).copyOf(FineService.MAX_PHOTO_BYTES + 1)
+        listOf(ByteArray(0), oversized, "<svg></svg>".toByteArray(), "RIFF0000WAVE".toByteArray()).forEach { data ->
+            assertThrows<IllegalArgumentException> { service.applyFine(request(), data) }
+        }
+        verify(exactly = 0) { fines.insert(any()) }
+    }
+
+    @Test
+    fun `marks system fines as automatic and cuts a long description`() {
+        val result = service.applyAutomaticFine(request().copy(description = "a".repeat(600)))
+
+        assertTrue(result.isAutomatic)
+        assertEquals(500, result.description!!.length)
+    }
+
+    @Test
+    fun `returns the photo of a fine`() {
+        val id = UUID.randomUUID()
+        val photo = FinePhoto("image/png", bytes(1))
+        every { fines.findPhoto(id) } returns photo
+
+        assertEquals(photo, service.findPhoto(id))
+    }
+
+    @Test
+    fun `asking for a missing photo throws not found`() {
+        val id = UUID.randomUUID()
+        every { fines.findPhoto(id) } returns null
+
+        assertThrows<FinePhotoNotFoundException> { service.findPhoto(id) }
+    }
+
+    private fun bytes(vararg values: Int) = ByteArray(values.size) { values[it].toByte() }
+
     private fun request(
         amount: Double = 5.5,
         sender: UUID = this.sender.id,
         receiver: UUID = this.receiver.id
-    ) = FineRequest(amount = amount, sender = sender.toString(), receiver = receiver.toString(), timestamp = timestamp)
+    ) = FineRequest(
+        amount = amount,
+        sender = sender.toString(),
+        receiver = receiver.toString(),
+        timestamp = timestamp,
+        description = "Louça na pia"
+    )
 
     private fun storedFine(isPaid: Boolean = false) = Fine(
         id = UUID.randomUUID(),

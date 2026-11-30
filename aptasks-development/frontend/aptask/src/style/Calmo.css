@@ -1142,3 +1142,60 @@ button[type="submit"] {
 @media (prefers-reduced-motion: reduce) {
   .skeleton { animation: none; }
 }
+
+/* Descrição e foto das multas */
+.fine-form textarea {
+  padding: 10px 12px;
+  border: 1px solid var(--calm-line);
+  border-radius: 12px;
+  color: var(--calm-ink);
+  background: var(--calm-surface);
+  font: inherit;
+  font-size: 13px;
+  resize: vertical;
+}
+
+.fine-form textarea:focus {
+  outline: none;
+  border-color: var(--calm-teal);
+  box-shadow: 0 0 0 3px rgba(60, 199, 182, 0.18);
+}
+
+.fine-form input[type="file"] {
+  min-width: 0;
+  padding: 9px 12px;
+}
+
+.fine-form .fine-photo-remove {
+  min-height: 36px;
+  color: #8a4b3a;
+  background: #fbe6dc;
+}
+
+.fine-description {
+  margin: 0;
+  color: var(--calm-ink);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+
+.fine-photo-preview {
+  justify-self: start;
+  max-width: 100%;
+  max-height: 180px;
+  border-radius: 12px;
+}
+
+.fine-photo {
+  display: block;
+  width: 56px;
+  height: 56px;
+  border-radius: 10px;
+  object-fit: cover;
+}
+
+.admin-task-copy .fine-photo-link {
+  color: #1f7d72;
+  font-size: 12px;
+}

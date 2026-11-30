@@ -1,5 +1,7 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Skeleton from "./Skeleton";
+import { finePhotoUrl } from "../services/apiBaseUrl";
+import { compressImage, PhotoError } from "../utils/compressImage";
 
 const currency = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
 const dateFormat = new Intl.DateTimeFormat("pt-BR", { dateStyle: "medium", timeStyle: "short" });
@@ -26,7 +28,13 @@ function FineItem({ fine, busy, onMarkPaid }) {
       <div className="fine-copy">
         <strong>{title}</strong>
         <small>{when}</small>
+        {fine.description && <p className="fine-description">{fine.description}</p>}
       </div>
+      {fine.hasPhoto && (
+        <a className="fine-photo-link" href={finePhotoUrl(fine.id)} target="_blank" rel="noreferrer">
+          <img className="fine-photo" src={finePhotoUrl(fine.id)} alt={`Foto da multa: ${fine.description || title}`} loading="lazy" />
+        </a>
+      )}
       <span className="fine-amount">{currency.format(Number(fine.amount))}</span>
       {fine.isPaid ? (
         <span className="task-status done">Paga</span>
@@ -42,6 +50,16 @@ function FineItem({ fine, busy, onMarkPaid }) {
 function FinesPanel({ fines = [], residents = [], currentResident, loading = false, onApplyFine, onMarkFinePaid }) {
   const [receiverId, setReceiverId] = useState("");
   const [amountText, setAmountText] = useState("");
+  const [description, setDescription] = useState("");
+  const [photoFile, setPhotoFile] = useState(null);
+  const [previewUrl, setPreviewUrl] = useState("");
+  const photoInput = useRef(null);
+  useEffect(() => {
+    if (!photoFile) return undefined;
+    const url = URL.createObjectURL(photoFile);
+    setPreviewUrl(url);
+    return () => { URL.revokeObjectURL(url); setPreviewUrl(""); };
+  }, [photoFile]);
   const [applying, setApplying] = useState(false);
   const [payingId, setPayingId] = useState("");
   const [notice, setNotice] = useState("");
@@ -52,20 +70,29 @@ function FinesPanel({ fines = [], residents = [], currentResident, loading = fal
   const amount = parseFineAmount(amountText);
   const received = fines.filter(fine => fine.direction === "received");
   const sent = fines.filter(fine => fine.direction === "sent");
+  const ready = canApply && receiverId && amount !== null && description.trim() !== "";
+
+  const clearPhoto = () => {
+    setPhotoFile(null);
+    if (photoInput.current) photoInput.current.value = "";
+  };
 
   const submit = async event => {
     event.preventDefault();
-    if (!canApply || !receiverId || amount === null) return;
+    if (!ready) return;
     setApplying(true);
     setError("");
     setNotice("");
     try {
-      await onApplyFine({ receiverId, amount });
+      const photo = photoFile ? await compressImage(photoFile) : undefined;
+      await onApplyFine({ receiverId, amount, description: description.trim(), photo });
+      clearPhoto();
+      setDescription("");
       setAmountText("");
       setReceiverId("");
       setNotice("Multa registrada.");
     } catch (err) {
-      setError(errorMessage(err, "Não foi possível registrar a multa. Tente novamente."));
+      setError(err instanceof PhotoError ? err.message : errorMessage(err, "Não foi possível registrar a multa. Tente novamente."));
     } finally {
       setApplying(false);
     }
@@ -108,7 +135,33 @@ function FinesPanel({ fines = [], residents = [], currentResident, loading = fal
           aria-invalid={amountText !== "" && amount === null}
         />
         {amountText !== "" && amount === null && <small role="alert" className="fine-hint">Use um valor maior que zero, com até 2 casas decimais.</small>}
-        <button type="submit" disabled={!canApply || !receiverId || amount === null || applying}>
+        <label htmlFor="fine-description">Descrição</label>
+        <textarea
+          id="fine-description"
+          rows={3}
+          maxLength={500}
+          placeholder="O que aconteceu?"
+          value={description}
+          onChange={event => setDescription(event.target.value)}
+          disabled={!canApply || applying}
+          required
+        />
+        <label htmlFor="fine-photo">Foto (opcional)</label>
+        <input
+          id="fine-photo"
+          ref={photoInput}
+          type="file"
+          accept="image/*"
+          onChange={event => setPhotoFile(event.target.files?.[0] ?? null)}
+          disabled={!canApply || applying}
+        />
+        {previewUrl && <img className="fine-photo-preview" src={previewUrl} alt="Pré-visualização da foto" />}
+        {photoFile && (
+          <button type="button" className="fine-photo-remove" onClick={clearPhoto} disabled={applying}>
+            Remover foto
+          </button>
+        )}
+        <button type="submit" disabled={!ready || applying}>
           {applying ? "Registrando…" : "Aplicar multa"}
         </button>
         {!canApply && <small className="fine-hint">Escolha seu perfil para aplicar multas.</small>}

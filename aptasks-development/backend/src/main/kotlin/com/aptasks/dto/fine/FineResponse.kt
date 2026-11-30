@@ -14,5 +14,7 @@ data class FineResponse(
     val receiverId: UUID,
     val receiverName: String,
     val isPaid: Boolean,
-    val direction: String
+    val direction: String,
+    val description: String? = null,
+    val hasPhoto: Boolean = false
 )
