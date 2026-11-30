@@ -2,7 +2,7 @@
 -- Schema do AP Tasks para o PostgreSQL do Supabase.
 -- Execute no SQL Editor do Supabase, em um banco vazio.
 -- Idempotente: pode rodar de novo sem apagar dados.
--- Consolida as migrações V2, V3 e V4, a tabela fine e as tabelas da lixeira.
+-- Consolida as migrações V2, V3 e V4, a tabela fine (com a V7) e as tabelas da lixeira.
 -- =============================================================
 
 -- Moradores
@@ -37,7 +37,17 @@ CREATE TABLE IF NOT EXISTS fine (
     amount      NUMERIC(10, 2) NOT NULL,
     sender      UUID NOT NULL REFERENCES users(id),
     receiver    UUID NOT NULL REFERENCES users(id),
-    is_paid     BOOLEAN NOT NULL DEFAULT FALSE
+    is_paid     BOOLEAN NOT NULL DEFAULT FALSE,
+    description   VARCHAR(500),
+    is_automatic  BOOLEAN NOT NULL DEFAULT FALSE
+);
+
+-- Foto opcional de uma multa; some junto com ela.
+CREATE TABLE IF NOT EXISTS fine_photo (
+    fine_id       UUID PRIMARY KEY REFERENCES fine(id) ON DELETE CASCADE,
+    content_type  VARCHAR(50) NOT NULL CHECK (content_type IN ('image/jpeg', 'image/png', 'image/webp')),
+    data          BYTEA NOT NULL CHECK (octet_length(data) <= 2097152),
+    created_at    TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
 -- Controle de rotação: uma linha por semana, para não distribuir duas vezes
@@ -98,6 +108,7 @@ CREATE INDEX IF NOT EXISTS idx_trash_events_occurred_at ON trash_events (occurre
 ALTER TABLE users                  ENABLE ROW LEVEL SECURITY;
 ALTER TABLE tasks                  ENABLE ROW LEVEL SECURITY;
 ALTER TABLE fine                   ENABLE ROW LEVEL SECURITY;
+ALTER TABLE fine_photo             ENABLE ROW LEVEL SECURITY;
 ALTER TABLE task_rotation_runs     ENABLE ROW LEVEL SECURITY;
 ALTER TABLE task_rotation_history  ENABLE ROW LEVEL SECURITY;
 ALTER TABLE task_week_extensions   ENABLE ROW LEVEL SECURITY;

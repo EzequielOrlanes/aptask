@@ -190,12 +190,13 @@ class TaskService(
             return false
         }
 
-        fineService.applyFine(
+        fineService.applyAutomaticFine(
             FineRequest(
                 amount = fineAmount,
                 sender = senderId.toString(),
                 receiver = responsibleId.toString(),
-                timestamp = LocalDateTime.ofInstant(at, ZoneId.systemDefault())
+                timestamp = LocalDateTime.ofInstant(at, ZoneId.systemDefault()),
+                description = "Multa automática: tarefa \"${task.description}\" atrasada."
             )
         )
         taskRepository.markFineApplied(task.id, at)

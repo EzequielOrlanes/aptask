@@ -17,6 +17,14 @@ describe("AdminFinesPanel", () => {
     expect(screen.getByRole("button", { name: "Remover multa de Bia" })).toBeInTheDocument();
   });
 
+  it("shows the description and the photo link only when they exist", () => {
+    render(<AdminFinesPanel fines={[{ ...fines[0], description: "Louça na pia", hasPhoto: true }, fines[1]]} onDelete={jest.fn()} />);
+
+    expect(screen.getByText("Louça na pia")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Ver foto da multa de Bia" }).getAttribute("href")).toMatch(/\/fines\/f1\/photo$/);
+    expect(screen.getAllByRole("link")).toHaveLength(1);
+  });
+
   it("removes a fine after confirmation", async () => {
     jest.spyOn(window, "confirm").mockReturnValue(true);
     const onDelete = jest.fn().mockResolvedValue(undefined);

@@ -51,7 +51,7 @@ class TaskServiceStatusTest {
         assertTrue(task.isCompleted)
         assertNotNull(task.decisionAt)
         verify(exactly = 0) { users.findById(any()) }
-        verify(exactly = 0) { fines.applyFine(any()) }
+        verify(exactly = 0) { fines.applyAutomaticFine(any()) }
     }
 
     @Test
@@ -74,7 +74,7 @@ class TaskServiceStatusTest {
         every { users.findById(home.id) } returns home
         every { users.findById(senderId) } returns User(senderId, "Casa", "casa@example.test")
         val fineRequest = slot<FineRequest>()
-        every { fines.applyFine(capture(fineRequest)) } returns fineStub()
+        every { fines.applyAutomaticFine(capture(fineRequest)) } returns fineStub()
         every { tasks.markFineApplied(task.id, any()) } just runs
 
         service.toggleStatus(task.id)
@@ -95,7 +95,7 @@ class TaskServiceStatusTest {
         service.toggleStatus(task.id)
 
         assertTrue(task.isCompleted)
-        verify(exactly = 0) { fines.applyFine(any()) }
+        verify(exactly = 0) { fines.applyAutomaticFine(any()) }
         verify(exactly = 0) { tasks.markFineApplied(any(), any()) }
     }
 
@@ -112,7 +112,7 @@ class TaskServiceStatusTest {
         service.toggleStatus(task.id)
 
         verify(exactly = 0) { users.findById(any()) }
-        verify(exactly = 0) { fines.applyFine(any()) }
+        verify(exactly = 0) { fines.applyAutomaticFine(any()) }
     }
 
     @Test
@@ -153,7 +153,7 @@ class TaskServiceStatusTest {
         val postponed = service.evaluateOverdueTasks(Instant.now())
 
         assertEquals(1, postponed)
-        verify(exactly = 0) { fines.applyFine(any()) }
+        verify(exactly = 0) { fines.applyAutomaticFine(any()) }
         verify(exactly = 0) { tasks.postponeDeadline(broken.id, any()) }
     }
 
@@ -166,7 +166,7 @@ class TaskServiceStatusTest {
         assertEquals(0, service.evaluateOverdueTasks(Instant.now()))
 
         verify(exactly = 0) { tasks.postponeDeadline(any(), any()) }
-        verify(exactly = 0) { fines.applyFine(any()) }
+        verify(exactly = 0) { fines.applyAutomaticFine(any()) }
     }
 
     // ---------- helpers ----------

@@ -1,5 +1,6 @@
 import { useState } from "react";
 import Skeleton from "./Skeleton";
+import { finePhotoUrl } from "../services/apiBaseUrl";
 
 const currency = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
 const dateFormat = new Intl.DateTimeFormat("pt-BR", { dateStyle: "medium", timeStyle: "short" });
@@ -49,6 +50,12 @@ function AdminFinesPanel({ fines = [], loading = false, onDelete }) {
                 {fine.timestamp ? ` · ${dateFormat.format(new Date(fine.timestamp))}` : ""}
                 {fine.isPaid ? " · Paga" : " · Pendente"}
               </small>
+              {fine.description && <p className="fine-description">{fine.description}</p>}
+              {fine.hasPhoto && (
+                <a className="fine-photo-link" href={finePhotoUrl(fine.id)} target="_blank" rel="noreferrer" aria-label={`Ver foto da multa de ${fine.receiverName}`}>
+                  Ver foto
+                </a>
+              )}
             </div>
             <div className="admin-row-actions">
               <button type="button" className="admin-delete-button" disabled={working !== ""} onClick={() => remove(fine)} aria-label={`Remover multa de ${fine.receiverName}`}>

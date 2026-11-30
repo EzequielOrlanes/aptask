@@ -38,7 +38,7 @@ class TaskServiceOverdueTest {
         every { tasks.findOverdue(now) } returns listOf(task)
         every { users.findById(resident.id) } returns resident
         every { users.findById(senderId) } returns User(senderId, "Casa", "casa@example.test")
-        every { fines.applyFine(capture(fineRequest)) } returns Fine(
+        every { fines.applyAutomaticFine(capture(fineRequest)) } returns Fine(
             timestamp = LocalDateTime.now(), amount = BigDecimal("5.00"), sender = senderId, receiver = resident.id
         )
         every { tasks.markFineApplied(task.id, now) } just runs
@@ -49,6 +49,7 @@ class TaskServiceOverdueTest {
         assertEquals(5.0, fineRequest.captured.amount)
         assertEquals(senderId.toString(), fineRequest.captured.sender)
         assertEquals(resident.id.toString(), fineRequest.captured.receiver)
+        assertEquals("Multa automática: tarefa \"Limpar a cozinha\" atrasada.", fineRequest.captured.description)
         verify(exactly = 1) { tasks.markFineApplied(task.id, now) }
         verify(exactly = 0) { tasks.postponeDeadline(any(), any()) }
     }
@@ -65,7 +66,7 @@ class TaskServiceOverdueTest {
 
         assertEquals(1, postponed)
         verify(exactly = 1) { tasks.postponeDeadline(task.id, now.plus(Duration.ofHours(24))) }
-        verify(exactly = 0) { fines.applyFine(any()) }
+        verify(exactly = 0) { fines.applyAutomaticFine(any()) }
         verify(exactly = 0) { tasks.markFineApplied(any(), any()) }
     }
 
@@ -75,7 +76,7 @@ class TaskServiceOverdueTest {
 
         assertEquals(0, service.evaluateOverdueTasks(now))
         verify(exactly = 0) { users.findById(any()) }
-        verify(exactly = 0) { fines.applyFine(any()) }
+        verify(exactly = 0) { fines.applyAutomaticFine(any()) }
     }
 
     @Test
@@ -93,7 +94,7 @@ class TaskServiceOverdueTest {
         val count = serviceWithoutSender.evaluateOverdueTasks(now)
 
         assertEquals(1, count)
-        verify(exactly = 0) { fines.applyFine(any()) }
+        verify(exactly = 0) { fines.applyAutomaticFine(any()) }
         verify(exactly = 0) { tasks.markFineApplied(any(), any()) }
         verify(exactly = 1) { tasks.postponeDeadline(postponed.id, any()) }
     }
@@ -108,7 +109,7 @@ class TaskServiceOverdueTest {
 
         assertEquals(0, service.evaluateOverdueTasks(now))
 
-        verify(exactly = 0) { fines.applyFine(any()) }
+        verify(exactly = 0) { fines.applyAutomaticFine(any()) }
         verify(exactly = 0) { tasks.markFineApplied(any(), any()) }
     }
 

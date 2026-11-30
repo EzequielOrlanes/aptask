@@ -116,9 +116,9 @@ function App() {
     data_and_time: item.status === "done" ? "Concluída nesta semana" : "",
   }));
   const residentTasks = weeklyTasks.filter(item => item.userName === loggedUser);
-  const applyManualFine = async ({ receiverId, amount }) => {
+  const applyManualFine = async ({ receiverId, amount, description, photo }) => {
     if (!fineResidentId) throw new Error("Escolha seu perfil antes de aplicar uma multa.");
-    await createFine({ sender: fineResidentId, receiver: receiverId, amount });
+    await createFine({ sender: fineResidentId, receiver: receiverId, amount, description, photo });
     await refreshFines(fineResidentId);
   };
   const payFine = async fineId => {

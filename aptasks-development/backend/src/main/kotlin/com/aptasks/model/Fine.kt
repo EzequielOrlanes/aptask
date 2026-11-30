@@ -11,5 +11,9 @@ data class Fine(
     val amount: BigDecimal,
     val sender: UUID,
     val receiver: UUID,
-    val isPaid: Boolean = false
+    val isPaid: Boolean = false,
+    /** Nula apenas em multas anteriores à descrição. */
+    val description: String? = null,
+    /** Criada pelo sistema por tarefa atrasada; só essas são canceladas por prorrogação. */
+    val isAutomatic: Boolean = false
 )

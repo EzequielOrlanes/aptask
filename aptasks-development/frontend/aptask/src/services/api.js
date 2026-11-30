@@ -39,12 +39,19 @@ export const deleteTask = async taskId =>
   unwrap(await api.delete(`/tasks/${encodeURIComponent(taskId)}`));
 
 // Multas: GET /fines?userId=... -> [{ id, timestamp, amount, senderId, senderName, receiverId, receiverName, isPaid, direction: 'sent'|'received' }]
-// POST /fines -> { sender, receiver, amount } (manual, o remetente é o morador logado)
+// POST /fines (multipart) -> sender, receiver, amount, description e photo opcional (o remetente é o morador logado)
 // PATCH /fines/{id}/paid -> marca a multa como paga.
 export const getFines = async residentId =>
   unwrap(await api.get('/fines', { params: { userId: residentId } }));
-export const createFine = async ({ sender, receiver, amount }) =>
-  unwrap(await api.post('/fines', { sender, receiver, amount }));
+export const createFine = async ({ sender, receiver, amount, description, photo }) => {
+  const form = new FormData();
+  form.append('sender', sender);
+  form.append('receiver', receiver);
+  form.append('amount', amount);
+  form.append('description', description);
+  if (photo) form.append('photo', photo, 'multa.jpg');
+  return unwrap(await api.post('/fines', form));
+};
 export const markFinePaid = async fineId =>
   unwrap(await api.patch(`/fines/${encodeURIComponent(fineId)}/paid`));
 

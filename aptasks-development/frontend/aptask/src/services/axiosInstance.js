@@ -1,5 +1,6 @@
 // src/services/axiosInstance.js
 import axios from "axios";
+import { API_BASE_URL } from "./apiBaseUrl";
 
 // Token do administrador. Fica no localStorage só para sobreviver a um recarregamento;
 // a autorização real é checada pelo backend em cada rota administrativa.
@@ -7,8 +8,7 @@ export const ADMIN_TOKEN_KEY = "token";
 export const ADMIN_SESSION_EXPIRED_EVENT = "ap103:admin-session-expired";
 
 const api = axios.create({
-  // REACT_APP_API_URL é gravada no build; sem ela, usa o backend no Render.
-  baseURL: process.env.REACT_APP_API_URL || "https://apptasks-e6oh.onrender.com",
+  baseURL: API_BASE_URL,
 });
 
 api.interceptors.request.use(

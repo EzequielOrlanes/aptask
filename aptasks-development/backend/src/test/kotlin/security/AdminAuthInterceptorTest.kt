@@ -66,6 +66,7 @@ class AdminAuthInterceptorTest {
             "POST" to "/fines",
             "GET" to "/fines",
             "PATCH" to "/fines/123/paid",
+            "GET" to "/fines/123/photo",
             "GET" to "/residents",
             "POST" to "/trash/half",
             "OPTIONS" to "/tasks/123"
