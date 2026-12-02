@@ -1,5 +1,6 @@
 package com.aptasks.service
 
+import com.aptasks.config.EvictWeeklyCaches
 import com.aptasks.repository.TaskRepository
 import com.aptasks.repository.TaskRotationHistoryRepository
 import com.aptasks.repository.TaskRotationRepository
@@ -36,6 +37,7 @@ class WeekExtensionService(
      * multas automáticas dela. A rotação seguinte só acontece depois desse prazo
      * (ver [TaskRotationService.activeExtension]).
      */
+    @EvictWeeklyCaches
     @Transactional
     fun extendCurrentWeek(until: Instant, now: Instant = Instant.now()): WeekExtensionResult {
         require(until.isAfter(now)) { "O novo prazo precisa estar no futuro." }
@@ -77,6 +79,7 @@ class WeekExtensionService(
      * quando a semana venceu são canceladas; e o resultado dela é apagado para ser gravado outra vez.
      * Tarefas apagadas depois daquela semana não voltam.
      */
+    @EvictWeeklyCaches
     @Transactional
     fun reopenPreviousWeek(until: Instant, now: Instant = Instant.now()): WeekExtensionResult {
         require(until.isAfter(now)) { "O novo prazo precisa estar no futuro." }

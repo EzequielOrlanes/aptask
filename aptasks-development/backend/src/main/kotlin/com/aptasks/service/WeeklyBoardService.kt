@@ -1,5 +1,6 @@
 package com.aptasks.service
 
+import com.aptasks.config.WEEKLY_BOARD_CACHE
 import com.aptasks.dto.task.BoardEntryResponse
 import com.aptasks.dto.task.BoardWeekResponse
 import com.aptasks.dto.task.TaskRotationOutcome
@@ -7,6 +8,7 @@ import com.aptasks.dto.task.WeeklyBoardResponse
 import com.aptasks.repository.TaskRepository
 import com.aptasks.repository.TaskRotationHistoryRepository
 import com.aptasks.repository.UserRepository
+import org.springframework.cache.annotation.Cacheable
 import org.springframework.stereotype.Service
 import java.time.Instant
 import java.time.LocalDate
@@ -23,6 +25,8 @@ class WeeklyBoardService(
     private val historyRepository: TaskRotationHistoryRepository,
     private val rotationService: TaskRotationService
 ) {
+    /** Lido do cache Redis por semana; a prorrogação que vence com o tempo é coberta pelo TTL. */
+    @Cacheable(cacheNames = [WEEKLY_BOARD_CACHE], key = "T(com.aptasks.service.WeekKeys).weekStart(#a0).toString()")
     fun getBoard(now: Instant = Instant.now()): WeeklyBoardResponse {
         // Com o prazo prorrogado, a semana antiga continua sendo a atual até a rotação acontecer.
         val extension = rotationService.activeExtension(now)
