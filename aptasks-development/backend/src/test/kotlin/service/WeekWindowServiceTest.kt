@@ -57,6 +57,19 @@ class WeekWindowServiceTest {
     }
 
     @Test
+    fun `corrects the outcome of a task in a past week only`() {
+        val task = UUID.randomUUID()
+        every { history.setOutcome(task, LocalDate.parse("2026-10-05"), true, now) } returns true
+
+        service.setPastOutcome(LocalDate.parse("2026-10-05"), task, true, now)
+
+        verify { history.setOutcome(task, LocalDate.parse("2026-10-05"), true, now) }
+        assertThrows(IllegalArgumentException::class.java) { service.setPastOutcome(LocalDate.parse("2026-10-12"), task, true, now) }
+        every { history.setOutcome(any(), any(), any(), any()) } returns false
+        assertThrows(IllegalArgumentException::class.java) { service.setPastOutcome(LocalDate.parse("2026-10-05"), task, false, now) }
+    }
+
+    @Test
     fun `closing clears the window`() {
         service.close()
 

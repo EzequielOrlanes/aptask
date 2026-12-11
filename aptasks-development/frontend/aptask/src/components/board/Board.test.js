@@ -34,8 +34,8 @@ describe("buildBoard", () => {
   it("agrupa as tarefas de cada morador por semana, inclusive várias na mesma semana", () => {
     const { people } = buildBoard(response, [ANA, BIA]);
     expect(people[1].cells[0].items).toEqual([
-      { task: "Louça", status: "missed" },
-      { task: "Sala", status: "unknown" },
+      { task: "Louça", status: "missed", taskId: null },
+      { task: "Sala", status: "unknown", taskId: null },
     ]);
     expect(people[0].cells[2].items).toEqual([]);
   });
@@ -281,5 +281,37 @@ describe("cinco semanas", () => {
     render(<WeeklyBoard board={five} residents={[ANA, BIA]} ready canEdit onExtendWeek={jest.fn()} />);
     fireEvent.click(screen.getByRole("button", { name: /2 semanas atrás, / }));
     expect(screen.queryByRole("button", { name: /Editar o prazo/ })).not.toBeInTheDocument();
+  });
+});
+
+describe("status editável pelo admin", () => {
+  const board = {
+    weeks: [
+      { weekStart: "2026-10-05", weekEnd: "2026-10-11", position: "previous", entries: [
+        { taskId: "t1", userId: "ana", userName: "Ana", taskDescription: "Lixo", status: "missed" },
+        { taskId: null, userId: "bia", userName: "Bia", taskDescription: "Apagada", status: "done" },
+      ] },
+      { weekStart: "2026-10-12", weekEnd: "2026-10-18", position: "current", entries: [
+        { taskId: "t2", userId: "ana", userName: "Ana", taskDescription: "Louça", status: "pending" },
+      ] },
+    ],
+  };
+
+  it("o emoji vira botão só para o admin e só em tarefas que ainda existem", () => {
+    const { rerender } = render(<WeeklyBoard board={board} residents={[ANA, BIA]} ready canEdit={false} onSetStatus={jest.fn()} />);
+    expect(screen.queryByRole("button", { name: /Marcar como/ })).toBeNull();
+
+    rerender(<WeeklyBoard board={board} residents={[ANA, BIA]} ready canEdit onSetStatus={jest.fn()} />);
+    fireEvent.click(screen.getByRole("button", { name: "Ir para Semana anterior (05/10 – 11/10)" }));
+    expect(screen.getAllByRole("button", { name: /Marcar como/ })).toHaveLength(1);
+  });
+
+  it("clicar no emoji pede a mudança da tarefa certa na semana certa", async () => {
+    const onSetStatus = jest.fn().mockResolvedValue(undefined);
+    render(<WeeklyBoard board={board} residents={[ANA, BIA]} ready canEdit onSetStatus={onSetStatus} />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Marcar como concluída: Louça" }));
+
+    await waitFor(() => expect(onSetStatus).toHaveBeenCalledWith(expect.objectContaining({ weekStart: "2026-10-12" }), expect.objectContaining({ taskId: "t2" }), true));
   });
 });

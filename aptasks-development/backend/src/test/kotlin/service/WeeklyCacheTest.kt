@@ -143,7 +143,7 @@ class WeeklyCacheTest {
             )
         )
         val board = WeeklyBoardResponse(
-            listOf(BoardWeekResponse(week, week.plusDays(6), "current", listOf(BoardEntryResponse(ana.id, "Ana", "Lixo", "done")))),
+            listOf(BoardWeekResponse(week, week.plusDays(6), "current", listOf(BoardEntryResponse(UUID.randomUUID(), ana.id, "Ana", "Lixo", "done")))),
             extendedUntil = Instant.parse("2026-12-08T02:59:59Z")
         )
 

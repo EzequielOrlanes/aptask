@@ -1199,3 +1199,48 @@ button[type="submit"] {
   color: #1f7d72;
   font-size: 12px;
 }
+
+/* Painéis do admin no tema claro: texto escuro sobre o cartão branco (os estilos base são para fundo escuro) */
+.admin-panel-heading .eyebrow { color: #0b7f8c; }
+.admin-panel-heading h2,
+.admin-task-copy strong,
+.admin-list-title { color: var(--calm-ink); }
+.admin-badge { border-color: rgba(11, 127, 140, 0.35); color: #0b6470; background: rgba(60, 199, 182, 0.16); }
+.admin-field { color: var(--calm-muted); }
+.admin-field small,
+.admin-list-title span,
+.admin-task-copy small,
+.admin-empty { color: var(--calm-muted); }
+.admin-field input,
+.admin-field select {
+  border-color: rgba(45, 47, 51, 0.22);
+  color: var(--calm-ink);
+  background: #fff;
+}
+.admin-field select option { color: var(--calm-ink); background: #fff; }
+.admin-field input:focus,
+.admin-field select:focus { border-color: #0b7f8c; box-shadow: 0 0 0 3px rgba(60, 199, 182, 0.25); }
+.admin-save-button { border-color: #0b7f8c; color: #fff; background: #0b7f8c; }
+.admin-cancel-button { border-color: rgba(45, 47, 51, 0.22); color: var(--calm-ink); background: #f7f6f2; }
+.admin-feedback { color: #0b6470; }
+.admin-feedback.is-error { color: #a8452f; }
+.admin-task-list,
+.admin-task-row { border-color: var(--calm-line); }
+.admin-row-actions button { border-color: rgba(45, 47, 51, 0.22); color: var(--calm-ink); background: #f7f6f2; }
+.admin-row-actions .admin-delete-button { border-color: rgba(168, 69, 47, 0.4); color: #a8452f; background: rgba(244, 160, 107, 0.16); }
+.admin-week-window p { color: var(--calm-ink); }
+.admin-week-window-actions button { border: 1px solid rgba(45, 47, 51, 0.22); color: var(--calm-ink); background: #f7f6f2; font: inherit; }
+.admin-week-window-actions button:hover:not(:disabled) { border-color: #0b7f8c; background: rgba(60, 199, 182, 0.16); }
+
+/* Emoji de status clicável no card da semana (admin) */
+.board-status-toggle {
+  padding: 0 2px;
+  border: 0;
+  border-radius: 6px;
+  color: inherit;
+  background: transparent;
+  font: inherit;
+  cursor: pointer;
+}
+.board-status-toggle:hover,
+.board-status-toggle:focus-visible { outline: 2px solid #0b7f8c; outline-offset: 1px; background: rgba(255, 255, 255, 0.7); }

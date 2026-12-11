@@ -14,6 +14,7 @@ import com.aptasks.service.WeekExtensionService
 import com.aptasks.service.WeekExtensionResult
 import com.aptasks.dto.task.ExtendWeekRequest
 import com.aptasks.dto.task.WeekWindowRequest
+import com.aptasks.dto.task.PastOutcomeRequest
 import com.aptasks.service.WeekWindowService
 import com.aptasks.dto.task.WeeklyBoardResponse
 import org.springframework.http.HttpStatus
@@ -44,6 +45,12 @@ class TaskController(
     fun openWeekWindow(@RequestBody request: WeekWindowRequest): ResponseEntity<ApiResponse<WeeklyBoardResponse>> {
         weekWindowService.open(request.weekStart)
         return ResponseEntity.ok(ApiResponse(success = true, message = "Semana passada autorizada no quadro.", data = weeklyBoardService.getBoard()))
+    }
+
+    @PatchMapping("/week/outcome")
+    fun setPastOutcome(@RequestBody request: PastOutcomeRequest): ResponseEntity<ApiResponse<WeeklyBoardResponse>> {
+        weekWindowService.setPastOutcome(request.weekStart, request.taskId, request.done)
+        return ResponseEntity.ok(ApiResponse(success = true, message = "Resultado da semana corrigido.", data = weeklyBoardService.getBoard()))
     }
 
     @DeleteMapping("/week/window")

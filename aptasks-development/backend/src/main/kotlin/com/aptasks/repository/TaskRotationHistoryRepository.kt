@@ -134,6 +134,16 @@ class TaskRotationHistoryRepository(private val jdbcTemplate: JdbcTemplate) {
         )
     }
 
+    /** Corrige à mão o resultado de uma tarefa numa semana passada; devolve false se não há registro. */
+    fun setOutcome(taskId: UUID, weekStart: LocalDate, isCompleted: Boolean, decisionAt: Instant): Boolean =
+        jdbcTemplate.update(
+            "UPDATE task_rotation_history SET is_completed = ?, decision_at = ? WHERE task_id = ? AND week_start = ?",
+            isCompleted,
+            Timestamp.from(decisionAt),
+            taskId,
+            Date.valueOf(weekStart)
+        ) > 0
+
     /** Apaga o resultado da semana para que a próxima rotação o grave de novo. */
     fun clearOutcomes(weekStart: LocalDate) {
         jdbcTemplate.update(

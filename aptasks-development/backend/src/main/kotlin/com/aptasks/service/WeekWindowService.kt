@@ -7,6 +7,7 @@ import org.springframework.stereotype.Service
 import java.time.DayOfWeek
 import java.time.Instant
 import java.time.LocalDate
+import java.util.UUID
 
 /**
  * Janela de visualização do quadro: o administrador autoriza mostrar uma semana que já passou.
@@ -28,6 +29,13 @@ class WeekWindowService(
         require(historyRepository.findOutcomesByWeek(weekStart).isNotEmpty()) { "Não há registro dessa semana." }
         windowRepository.upsert(weekStart, now)
         return weekStart
+    }
+
+    /** Corrige o resultado de uma tarefa numa semana já encerrada (histórico). */
+    @EvictWeeklyCaches
+    fun setPastOutcome(weekStart: LocalDate, taskId: UUID, done: Boolean, now: Instant = Instant.now()) {
+        require(weekStart.isBefore(rotationService.currentWeekStart(now))) { "Só é possível corrigir uma semana que já passou." }
+        require(historyRepository.setOutcome(taskId, weekStart, done, now)) { "Não há registro dessa tarefa nessa semana." }
     }
 
     @EvictWeeklyCaches

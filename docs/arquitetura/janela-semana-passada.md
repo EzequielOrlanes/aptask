@@ -31,3 +31,29 @@ flowchart LR
 ## Migração
 
 `V8__task_week_window.sql` cria `task_week_window`. O projeto não roda migrações sozinho: execute o SQL no Supabase **antes** do deploy do backend.
+
+## Edição pelo card da semana (admin)
+
+```mermaid
+sequenceDiagram
+    participant Card as BoardGrid (emoji ✓/✗/…)
+    participant App as App.js
+    participant API as TaskController
+    participant Svc as TaskService / WeekWindowService
+    participant DB as tasks / task_rotation_history
+    Card->>App: onSetStatus(semana, tarefa, done)
+    alt semana atual
+        App->>API: PATCH /tasks/{id}/decision
+        API->>Svc: setCompletion()
+        Svc->>DB: atualiza a tarefa viva
+    else semana passada
+        App->>API: PATCH /tasks/week/outcome (admin)
+        API->>Svc: setPastOutcome()
+        Svc->>DB: atualiza is_completed no histórico
+    end
+    Svc-->>App: caches invalidados; quadro recarregado
+```
+
+- O emoji de status vira botão só para o admin, nas semanas atual e passadas, e só quando a tarefa ainda existe (`taskId` vem no quadro). Clicar alterna entre concluída e não concluída.
+- O ✎ ao lado da data continua editando o prazo (semana atual e anterior). Fica oculto enquanto há uma semana em revisão.
+- Corrigir uma semana passada não cria nem cancela multas; só muda o resultado registrado.

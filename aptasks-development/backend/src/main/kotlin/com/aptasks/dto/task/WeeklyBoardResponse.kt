@@ -24,6 +24,8 @@ data class BoardWeekResponse(
 )
 
 data class BoardEntryResponse(
+    /** Tarefa da linha; null quando ela foi apagada depois da semana (então não dá para editar o status). */
+    val taskId: UUID?,
     val userId: UUID,
     val userName: String,
     val taskDescription: String,

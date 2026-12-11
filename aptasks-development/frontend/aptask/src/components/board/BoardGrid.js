@@ -4,7 +4,7 @@ import { PersonLabel, StatusBadge } from "./BoardParts";
 
 // Opção A: carrossel de semanas. A semana ativa fica em foco no centro e as
 // vizinhas ficam desfocadas atrás; clicar numa delas a traz para o centro.
-function BoardGrid({ board, onEditDeadline }) {
+function BoardGrid({ board, onEditDeadline, onToggleStatus }) {
   // Com uma semana passada autorizada pelo admin, o foco começa nela.
   const currentIndex = Math.max(0, board.weeks.findIndex(week => board.viewingWeek ? week.isViewing : week.isCurrent));
   const [active, setActive] = useState(currentIndex);
@@ -61,7 +61,8 @@ function BoardGrid({ board, onEditDeadline }) {
                         {cell.items.length ? cell.items.map(item => (
                           <div className="board-item" key={`${item.task}-${item.status}`}>
                             <span className="board-cell-task">{item.task}</span>
-                            <StatusBadge status={item.status} />
+                            <StatusBadge status={item.status} taskName={item.task}
+                              onToggle={onToggleStatus && isActive && item.taskId && !week.isUpcoming ? () => onToggleStatus(week, item) : undefined} />
                           </div>
                         )) : <span className="board-empty">{week.isPast ? "Sem registro" : "Sem tarefa"}</span>}
                       </li>
