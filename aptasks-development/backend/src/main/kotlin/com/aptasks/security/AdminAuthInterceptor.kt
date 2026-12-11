@@ -18,6 +18,7 @@ class AdminAuthInterceptor(private val adminAuth: AdminAuthService) : HandlerInt
             "POST" to "/tasks/create",
             "POST" to "/tasks/week/extend",
             "POST" to "/tasks/week/window",
+            "PATCH" to "/tasks/week/outcome",
             "DELETE" to "/tasks/week/window",
             "PUT" to "/tasks/*",
             "DELETE" to "/tasks/*",

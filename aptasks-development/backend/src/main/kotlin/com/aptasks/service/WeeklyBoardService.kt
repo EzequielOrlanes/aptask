@@ -47,7 +47,7 @@ class WeeklyBoardService(
             owner?.let { task to it }
         }
         val current = currentOwners.map { (task, owner) ->
-            BoardEntryResponse(owner.id, owner.name, task.description, if (task.isCompleted) "done" else "pending")
+            BoardEntryResponse(task.id, owner.id, owner.name, task.description, if (task.isCompleted) "done" else "pending")
         }
 
         // Cada semana prevista usa os responsáveis da anterior para ninguém repetir a tarefa.
@@ -81,6 +81,7 @@ class WeeklyBoardService(
         historyRepository.findOutcomesByWeek(weekStart).map(::entryFor)
 
     private fun entryFor(outcome: TaskRotationOutcome) = BoardEntryResponse(
+        taskId = outcome.taskId,
         userId = outcome.userId,
         userName = outcome.userName,
         taskDescription = outcome.taskDescription,
@@ -92,7 +93,7 @@ class WeeklyBoardService(
     )
 
     private fun upcoming(plan: List<Pair<com.aptasks.model.Task, com.aptasks.model.User>>) =
-        plan.map { (task, owner) -> BoardEntryResponse(owner.id, owner.name, task.description, "upcoming") }
+        plan.map { (task, owner) -> BoardEntryResponse(task.id, owner.id, owner.name, task.description, "upcoming") }
 
     private fun week(start: LocalDate, position: String, entries: List<BoardEntryResponse>) =
         BoardWeekResponse(start, start.plusDays(6), position, entries)

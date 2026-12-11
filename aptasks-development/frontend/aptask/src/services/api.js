@@ -22,6 +22,8 @@ export const extendWeek = async (until, week = 'current') => unwrap(await api.po
 // DELETE volta o quadro para a semana em vigor. Ambas devolvem o quadro atualizado.
 export const openWeekWindow = async weekStart => unwrap(await api.post('/tasks/week/window', { weekStart }));
 export const closeWeekWindow = async () => unwrap(await api.delete('/tasks/week/window'));
+// PATCH /tasks/week/outcome -> o admin corrige o status de uma tarefa numa semana que já passou (devolve o quadro)
+export const setPastOutcome = async (weekStart, taskId, done) => unwrap(await api.patch('/tasks/week/outcome', { weekStart, taskId, done }));
 export const getResidents = async () => unwrap(await api.get('/residents'));
 export const updateResidentPresence = async (residentId, isAtHome) =>
   unwrap(await api.patch(`/residents/${encodeURIComponent(residentId)}/presence`, { isAtHome }));
