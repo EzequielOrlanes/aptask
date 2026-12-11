@@ -1,5 +1,7 @@
 package com.aptasks.service
 
+import com.aptasks.config.EvictWeeklyCaches
+import com.aptasks.config.WEEKLY_TASKS_CACHE
 import com.aptasks.dto.CreateTaskRequest
 import com.aptasks.model.Task
 import com.aptasks.repository.TaskRepository
@@ -13,13 +15,12 @@ import com.aptasks.dto.fine.FineRequest
 import com.aptasks.dto.task.WeeklyTaskResponse
 import com.aptasks.exception.TaskNotFoundException
 import org.springframework.beans.factory.annotation.Value
+import org.springframework.cache.annotation.Cacheable
 import org.springframework.transaction.annotation.Transactional
 import java.time.Duration
 import java.time.Instant
 import java.time.LocalDateTime
 import java.time.ZoneId
-import java.time.DayOfWeek
-import java.time.temporal.TemporalAdjusters
 
 
 @Service
@@ -31,6 +32,7 @@ class TaskService(
     @Value("\${tasks.fine.amount:5.00}") private val fineAmount: Double,
     @Value("\${tasks.fine.sender-id:}") private val fineSenderId: String
 ){
+    @EvictWeeklyCaches
     @Transactional
     fun createTask(request: CreateTaskRequest): Task {
         require(request.description.isNotBlank()) { "A descrição da tarefa é obrigatória." }
@@ -54,10 +56,11 @@ class TaskService(
 
     fun getAllTasks(): List<Task> = taskRepository.findAll()
 
+    /** Lido do cache Redis por semana; os métodos de escrita desta classe invalidam a entrada. */
+    @Cacheable(cacheNames = [WEEKLY_TASKS_CACHE], key = "T(com.aptasks.service.WeekKeys).weekStart(#a0).toString()")
     fun getWeeklyTasks(now: Instant = Instant.now()): List<WeeklyTaskResponse> {
         val residentsById = userRepository.findAll().associateBy { it.id }
-        val weekStart = now.atZone(ZoneId.of("America/Sao_Paulo")).toLocalDate()
-            .with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
+        val weekStart = WeekKeys.weekStart(now)
 
         return taskRepository.findAll().map { task ->
             val residentId = UUID.fromString(task.userId)
@@ -81,6 +84,7 @@ class TaskService(
     fun getTask(id: UUID): Task = taskRepository.findById(id)
         ?: throw TaskNotFoundException(id)
 
+    @EvictWeeklyCaches
     @Transactional
     fun updateTask(id: UUID, request: UpdateTaskRequest): Task {
         require(request.description.isNotBlank()) { "A descrição da tarefa é obrigatória." }
@@ -94,6 +98,7 @@ class TaskService(
         return taskRepository.update(task)
     }
 
+    @EvictWeeklyCaches
     @Transactional
     fun deleteTask(id: UUID) {
         val deleted = taskRepository.deleteById(id)
@@ -111,6 +116,7 @@ class TaskService(
      * é registrada no log e fica pendente para a próxima execução, sem desfazer
      * o processamento das demais.
      */
+    @EvictWeeklyCaches
     @Transactional
     fun evaluateOverdueTasks(now: Instant = Instant.now()): Int {
         val overdueTasks = taskRepository.findOverdue(now)
@@ -145,12 +151,14 @@ class TaskService(
         return DashboardResponse(total, completed, pending, recent)
     }
 
+    @EvictWeeklyCaches
     @Transactional
     fun toggleStatus(id: UUID) {
         val task = getTask(id)
         setCompletionInternal(task, !task.isCompleted)
     }
 
+    @EvictWeeklyCaches
     @Transactional
     fun setCompletion(id: UUID, done: Boolean): WeeklyTaskResponse {
         val task = getTask(id)

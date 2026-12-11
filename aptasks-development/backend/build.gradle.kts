@@ -33,6 +33,10 @@ dependencies {
     implementation("org.postgresql:postgresql:42.7.1")
     implementation("org.springframework.boot:spring-boot-starter-jdbc")
     
+    // Cache das tarefas da semana (Redis)
+    implementation("org.springframework.boot:spring-boot-starter-cache")
+    implementation("org.springframework.boot:spring-boot-starter-data-redis")
+
     // HTTP Client para Supabase REST API
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
     

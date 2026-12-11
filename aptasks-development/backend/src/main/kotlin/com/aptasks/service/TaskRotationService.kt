@@ -1,5 +1,8 @@
 package com.aptasks.service
 
+import com.aptasks.config.EvictWeeklyCaches
+import com.aptasks.config.WEEKLY_BOARD_CACHE
+import com.aptasks.config.WEEKLY_TASKS_CACHE
 import com.aptasks.model.Task
 import com.aptasks.model.TaskWeekExtension
 import com.aptasks.model.User
@@ -9,6 +12,7 @@ import com.aptasks.repository.TaskRotationRepository
 import com.aptasks.repository.TaskWeekExtensionRepository
 import com.aptasks.repository.UserRepository
 import mu.KotlinLogging
+import org.springframework.cache.annotation.CacheEvict
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import java.time.Duration
@@ -62,6 +66,8 @@ class TaskRotationService(
      * A diferença semanal entre o maior e o menor número de tarefas é no
      * máximo uma; a tarefa extra e os responsáveis avançam a cada semana.
      */
+    // Só invalida quando a rotação de fato gravou: o GET chama este método a cada requisição.
+    @CacheEvict(cacheNames = [WEEKLY_TASKS_CACHE, WEEKLY_BOARD_CACHE], allEntries = true, condition = "#result.rotated")
     @Transactional
     fun rotateCurrentWeek(now: Instant = Instant.now()): WeeklyRotationResult {
         val today = now.atZone(householdZone).toLocalDate()
@@ -167,6 +173,7 @@ class TaskRotationService(
     }
 
     /** Coloca uma nova tarefa na semana atual sem mexer nas tarefas já concluídas. */
+    @EvictWeeklyCaches
     @Transactional
     fun assignNewTaskForCurrentWeek(taskId: UUID, now: Instant = Instant.now()) {
         val weekStart = currentWeekStart(now)

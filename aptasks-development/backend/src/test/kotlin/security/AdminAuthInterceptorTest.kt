@@ -27,6 +27,8 @@ class AdminAuthInterceptorTest {
         listOf(
             "POST" to "/tasks/create",
             "POST" to "/tasks/week/extend",
+            "POST" to "/tasks/week/window",
+            "DELETE" to "/tasks/week/window",
             "PUT" to "/tasks/123",
             "DELETE" to "/tasks/123",
             "GET" to "/fines/admin",

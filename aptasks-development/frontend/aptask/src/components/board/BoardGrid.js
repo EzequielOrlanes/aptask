@@ -5,7 +5,8 @@ import { PersonLabel, StatusBadge } from "./BoardParts";
 // Opção A: carrossel de semanas. A semana ativa fica em foco no centro e as
 // vizinhas ficam desfocadas atrás; clicar numa delas a traz para o centro.
 function BoardGrid({ board, onEditDeadline }) {
-  const currentIndex = Math.max(0, board.weeks.findIndex(week => week.isCurrent));
+  // Com uma semana passada autorizada pelo admin, o foco começa nela.
+  const currentIndex = Math.max(0, board.weeks.findIndex(week => board.viewingWeek ? week.isViewing : week.isCurrent));
   const [active, setActive] = useState(currentIndex);
   // Quando as semanas mudam (prazo editado, semana reaberta), o foco volta para a semana atual.
   const weeksKey = board.weeks.map(week => week.weekStart).join("|");
@@ -28,7 +29,7 @@ function BoardGrid({ board, onEditDeadline }) {
           return (
             <section
               key={week.index}
-              className={`board-slide ${isActive ? "is-active" : ""} ${week.isCurrent ? "is-current-week" : ""}`}
+              className={`board-slide ${isActive ? "is-active" : ""} ${week.isCurrent ? "is-current-week" : ""} ${week.isViewing ? "is-viewing-week" : ""}`}
               data-offset={Math.max(-3, Math.min(3, offset))}
               aria-label={`${week.label}, ${week.range}`}
               aria-current={isActive ? "true" : undefined}
@@ -41,7 +42,7 @@ function BoardGrid({ board, onEditDeadline }) {
                 <header className="board-slide-head">
                   <span>
                     <strong>{week.label}</strong>
-                    {onEditDeadline && isActive && (week.position === "previous" || week.position === "current") ? (
+                    {onEditDeadline && !board.viewingWeek && isActive && (week.position === "previous" || week.position === "current") ? (
                       <button type="button" className="board-date-edit" onClick={() => onEditDeadline(week)} aria-label={`Editar o prazo da ${week.label.toLowerCase()}, ${week.range}`}>
                         {week.range} <span aria-hidden="true">✎</span>
                       </button>
@@ -49,6 +50,7 @@ function BoardGrid({ board, onEditDeadline }) {
                     {week.deadline && <small className="board-slide-deadline">Prazo até {formatDateTime(week.deadline)}</small>}
                   </span>
                   {week.isCurrent && <em>Atual</em>}
+                  {week.isViewing && <em>Revisão</em>}
                 </header>
                 <ul className="board-slide-list">
                   {board.people.map(person => {

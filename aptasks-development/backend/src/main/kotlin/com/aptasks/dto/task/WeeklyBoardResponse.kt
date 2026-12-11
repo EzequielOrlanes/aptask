@@ -8,12 +8,17 @@ import java.util.UUID
  * Quadro semanal: duas semanas anteriores, a atual e duas próximas, nessa ordem. [extendedUntil] vem preenchido
  * quando o prazo da semana atual foi prorrogado e a rotação está adiada.
  */
-data class WeeklyBoardResponse(val weeks: List<BoardWeekResponse>, val extendedUntil: Instant? = null)
+data class WeeklyBoardResponse(
+    val weeks: List<BoardWeekResponse>,
+    val extendedUntil: Instant? = null,
+    /** Semana passada que o administrador autorizou mostrar; as semanas ficam centradas nela. */
+    val viewingWeek: LocalDate? = null
+)
 
 data class BoardWeekResponse(
     val weekStart: LocalDate,
     val weekEnd: LocalDate,
-    /** "previous2", "previous", "current", "next" ou "next2". */
+    /** "previous2", "previous", "current", "viewing" (semana passada autorizada), "next" ou "next2". */
     val position: String,
     val entries: List<BoardEntryResponse>
 )
