@@ -7,6 +7,7 @@ import com.aptasks.dto.task.TaskRotationOutcome
 import com.aptasks.dto.task.WeeklyBoardResponse
 import com.aptasks.repository.TaskRepository
 import com.aptasks.repository.TaskRotationHistoryRepository
+import com.aptasks.repository.TaskWeekWindowRepository
 import com.aptasks.repository.UserRepository
 import org.springframework.cache.annotation.Cacheable
 import org.springframework.stereotype.Service
@@ -17,13 +18,17 @@ import java.util.UUID
 /**
  * Monta o quadro semanal com cinco semanas: duas anteriores (do histórico), a atual (ao vivo) e
  * duas próximas (previstas pela mesma regra da rotação, sem gravar nada).
+ *
+ * Com uma janela autorizada pelo administrador (ver [WeekWindowService]), o quadro se centra numa semana
+ * passada ("viewing"); a semana em vigor e a previsão da próxima continuam as mesmas.
  */
 @Service
 class WeeklyBoardService(
     private val taskRepository: TaskRepository,
     private val userRepository: UserRepository,
     private val historyRepository: TaskRotationHistoryRepository,
-    private val rotationService: TaskRotationService
+    private val rotationService: TaskRotationService,
+    private val windowRepository: TaskWeekWindowRepository
 ) {
     /** Lido do cache Redis por semana; a prorrogação que vence com o tempo é coberta pelo TTL. */
     @Cacheable(cacheNames = [WEEKLY_BOARD_CACHE], key = "T(com.aptasks.service.WeekKeys).weekStart(#a0).toString()")
@@ -51,16 +56,25 @@ class WeeklyBoardService(
         val secondOwners = nextPlan.associate { (task, owner) -> task.id to owner.id }
         val nextPlan2 = rotationService.planWeek(nextStart.plusWeeks(1), tasks, residents, secondOwners)
 
-        return WeeklyBoardResponse(
-            listOf(
-                week(weekStart.minusWeeks(2), "previous2", past(weekStart.minusWeeks(2))),
-                week(weekStart.minusWeeks(1), "previous", past(weekStart.minusWeeks(1))),
-                week(weekStart, "current", current),
-                week(nextStart, "next", upcoming(nextPlan)),
-                week(nextStart.plusWeeks(1), "next2", upcoming(nextPlan2))
-            ),
-            extendedUntil = extension?.extendedUntil
-        )
+        val window = windowRepository.find()?.takeIf { it.isBefore(weekStart) }
+        val center = window ?: weekStart
+        val weeks = (-2L..2L).map { offset ->
+            val start = center.plusWeeks(offset)
+            val entries = when {
+                start.isBefore(weekStart) -> past(start)
+                start == weekStart -> current
+                start == nextStart -> upcoming(nextPlan)
+                start == nextStart.plusWeeks(1) -> upcoming(nextPlan2)
+                else -> emptyList()
+            }
+            val position = when {
+                start == weekStart -> "current"
+                start == center -> "viewing"
+                else -> listOf("previous2", "previous", "viewing", "next", "next2")[(offset + 2).toInt()]
+            }
+            week(start, position, entries)
+        }
+        return WeeklyBoardResponse(weeks, extendedUntil = extension?.extendedUntil, viewingWeek = window)
     }
 
     private fun past(weekStart: LocalDate): List<BoardEntryResponse> =

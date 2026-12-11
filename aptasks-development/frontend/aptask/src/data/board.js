@@ -14,6 +14,7 @@ const POSITION_LABELS = {
   previous2: "2 semanas atrás",
   previous: "Semana anterior",
   current: "Esta semana",
+  viewing: "Semana em revisão",
   next: "Próxima semana",
   next2: "Daqui a 2 semanas",
 };
@@ -45,7 +46,8 @@ export function buildBoard(weeklyBoard, residents = []) {
     deadline: week.position === "current" ? weeklyBoard.extendedUntil || null : null,
     range: `${formatDay(week.weekStart)} – ${formatDay(week.weekEnd)}`,
     isCurrent: week.position === "current",
-    isPast: week.position === "previous" || week.position === "previous2",
+    isViewing: week.position === "viewing",
+    isPast: ["previous", "previous2", "viewing"].includes(week.position),
     entries: week.entries || [],
   }));
 
@@ -59,5 +61,5 @@ export function buildBoard(weeklyBoard, residents = []) {
     })),
   }));
 
-  return { weeks, people };
+  return { weeks, people, viewingWeek: weeklyBoard?.viewingWeek || null };
 }

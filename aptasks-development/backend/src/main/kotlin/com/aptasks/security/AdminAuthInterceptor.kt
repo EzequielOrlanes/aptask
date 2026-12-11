@@ -17,6 +17,8 @@ class AdminAuthInterceptor(private val adminAuth: AdminAuthService) : HandlerInt
         val PROTECTED_ROUTES = listOf(
             "POST" to "/tasks/create",
             "POST" to "/tasks/week/extend",
+            "POST" to "/tasks/week/window",
+            "DELETE" to "/tasks/week/window",
             "PUT" to "/tasks/*",
             "DELETE" to "/tasks/*",
             "GET" to "/fines/admin",

@@ -7,6 +7,7 @@ import com.aptasks.repository.TaskRepository
 import com.aptasks.repository.TaskRotationHistoryRepository
 import com.aptasks.repository.UserRepository
 import com.aptasks.repository.TaskWeekExtensionRepository
+import com.aptasks.repository.TaskWeekWindowRepository
 import com.aptasks.model.TaskWeekExtension
 import io.mockk.every
 import io.mockk.mockk
@@ -22,8 +23,9 @@ class WeeklyBoardServiceTest {
     private val users = mockk<UserRepository>()
     private val history = mockk<TaskRotationHistoryRepository>()
     private val extensions = mockk<TaskWeekExtensionRepository>()
+    private val window = mockk<TaskWeekWindowRepository>()
     private val rotation = TaskRotationService(tasks, users, mockk(relaxed = true), history, extensions)
-    private val service = WeeklyBoardService(tasks, users, history, rotation)
+    private val service = WeeklyBoardService(tasks, users, history, rotation, window)
     // Quarta-feira; a semana começa na segunda 2026-10-12.
     private val now = Instant.parse("2026-10-14T12:00:00Z")
     private val ana = User(UUID.randomUUID(), "Ana", "ana@example.test", true)
@@ -32,6 +34,41 @@ class WeeklyBoardServiceTest {
     init {
         every { users.findAll() } returns listOf(ana, bia)
         every { extensions.findActive(any()) } returns null
+        every { window.find() } returns null
+    }
+
+    @Test
+    fun `an authorized window centers the board on a past week and keeps the current and next weeks`() {
+        val open = Task(id = UUID.randomUUID(), description = "Aberta", userId = ana.id.toString())
+        every { tasks.findAll() } returns listOf(open)
+        every { history.findOutcomesByWeek(any()) } returns emptyList()
+        every { history.findOutcomesByWeek(LocalDate.parse("2026-09-21")) } returns listOf(
+            TaskRotationOutcome(UUID.randomUUID(), "Lixo", bia.id, "Bia", true)
+        )
+        every { window.find() } returns LocalDate.parse("2026-09-28")
+
+        val board = service.getBoard(now)
+
+        assertEquals(LocalDate.parse("2026-09-28"), board.viewingWeek)
+        assertEquals(listOf("previous2", "previous", "viewing", "next", "current"), board.weeks.map { it.position })
+        assertEquals(
+            listOf("2026-09-14", "2026-09-21", "2026-09-28", "2026-10-05", "2026-10-12").map(LocalDate::parse),
+            board.weeks.map { it.weekStart }
+        )
+        assertEquals(listOf("done"), board.weeks[1].entries.map { it.status })
+        assertEquals(listOf("pending"), board.weeks[4].entries.map { it.status })
+    }
+
+    @Test
+    fun `a window that is not in the past is ignored`() {
+        every { tasks.findAll() } returns emptyList()
+        every { history.findOutcomesByWeek(any()) } returns emptyList()
+        every { window.find() } returns LocalDate.parse("2026-10-12")
+
+        val board = service.getBoard(now)
+
+        assertEquals(null, board.viewingWeek)
+        assertEquals(listOf("previous2", "previous", "current", "next", "next2"), board.weeks.map { it.position })
     }
 
     @Test

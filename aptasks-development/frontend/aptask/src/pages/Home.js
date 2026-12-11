@@ -6,10 +6,11 @@ import TrashBin, { FILL_LABELS, getFillLevel } from "../components/TrashBin";
 import AdminTaskPanel from "../components/AdminTaskPanel";
 import AdminFinesPanel from "../components/AdminFinesPanel";
 import Skeleton from "../components/Skeleton";
+import AdminWeekWindowPanel from "../components/AdminWeekWindowPanel";
 import WeeklyBoard from "../components/board/WeeklyBoard";
 import "../style/Home.css";
 
-function Home({ loggedUser, setLoggedUser, tasks = [], board = null, residents = [], trashStatus, ready = {}, isAdmin, onSaveTask, onDeleteTask, onExtendWeek, onAdminLogout, onAssignTrash, onReportTrashHalf, onReportTrashFull, onReportTrashEmptied, adminFines = [], adminFinesLoading = false, onDeleteFine }) {
+function Home({ loggedUser, setLoggedUser, tasks = [], board = null, residents = [], trashStatus, ready = {}, isAdmin, onSaveTask, onDeleteTask, onExtendWeek, onOpenWeekWindow, onCloseWeekWindow, onAdminLogout, onAssignTrash, onReportTrashHalf, onReportTrashFull, onReportTrashEmptied, adminFines = [], adminFinesLoading = false, onDeleteFine }) {
   const responsible = trashStatus?.responsible;
   const currentResidentId = residents.find(person => person.name === loggedUser)?.id;
   const isCurrentResponsible = Boolean(responsible?.id) && responsible.id === currentResidentId;
@@ -74,6 +75,7 @@ function Home({ loggedUser, setLoggedUser, tasks = [], board = null, residents =
         <WeeklyBoard board={board} residents={residents} ready={Boolean(ready.board)} canEdit={isAdmin} onExtendWeek={onExtendWeek} />
       </section>
 
+      {isAdmin && <section className="home-section admin-section"><AdminWeekWindowPanel board={board} onOpen={onOpenWeekWindow} onClose={onCloseWeekWindow} /></section>}
       {isAdmin && <section className="home-section admin-section"><AdminTaskPanel tasks={tasks} residents={residents} onSave={onSaveTask} onDelete={onDeleteTask} /></section>}
       {isAdmin && <section className="home-section admin-section"><AdminFinesPanel fines={adminFines} loading={adminFinesLoading} onDelete={onDeleteFine} /></section>}
 

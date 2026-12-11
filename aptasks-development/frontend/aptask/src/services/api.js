@@ -18,6 +18,10 @@ export const getWeeklyBoard = async () => unwrap(await api.get('/tasks/board'));
 // POST /tasks/week/extend -> muda o prazo da semana atual ('current') ou reabre a anterior ('previous')
 // e cancela as multas dela (rota administrativa)
 export const extendWeek = async (until, week = 'current') => unwrap(await api.post('/tasks/week/extend', { until, week }));
+// POST /tasks/week/window -> o admin autoriza mostrar uma semana passada no quadro (só leitura, não muda a rotação);
+// DELETE volta o quadro para a semana em vigor. Ambas devolvem o quadro atualizado.
+export const openWeekWindow = async weekStart => unwrap(await api.post('/tasks/week/window', { weekStart }));
+export const closeWeekWindow = async () => unwrap(await api.delete('/tasks/week/window'));
 export const getResidents = async () => unwrap(await api.get('/residents'));
 export const updateResidentPresence = async (residentId, isAtHome) =>
   unwrap(await api.patch(`/residents/${encodeURIComponent(residentId)}/presence`, { isAtHome }));

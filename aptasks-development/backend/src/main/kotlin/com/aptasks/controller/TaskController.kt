@@ -13,6 +13,8 @@ import com.aptasks.service.WeeklyBoardService
 import com.aptasks.service.WeekExtensionService
 import com.aptasks.service.WeekExtensionResult
 import com.aptasks.dto.task.ExtendWeekRequest
+import com.aptasks.dto.task.WeekWindowRequest
+import com.aptasks.service.WeekWindowService
 import com.aptasks.dto.task.WeeklyBoardResponse
 import org.springframework.http.HttpStatus
 import org.springframework.http.ResponseEntity
@@ -25,7 +27,8 @@ class TaskController(
     private val taskService: TaskService,
     private val taskRotationService: TaskRotationService,
     private val weeklyBoardService: WeeklyBoardService,
-    private val weekExtensionService: WeekExtensionService
+    private val weekExtensionService: WeekExtensionService,
+    private val weekWindowService: WeekWindowService
 ) {
     @PostMapping("/week/extend")
     fun extendWeek(@RequestBody request: ExtendWeekRequest): ResponseEntity<ApiResponse<WeekExtensionResult>> {
@@ -35,6 +38,18 @@ class TaskController(
             else -> throw IllegalArgumentException("Semana inválida: use \"current\" ou \"previous\".")
         }
         return ResponseEntity.ok(ApiResponse(success = true, message = "Prazo da semana prorrogado.", data = result))
+    }
+
+    @PostMapping("/week/window")
+    fun openWeekWindow(@RequestBody request: WeekWindowRequest): ResponseEntity<ApiResponse<WeeklyBoardResponse>> {
+        weekWindowService.open(request.weekStart)
+        return ResponseEntity.ok(ApiResponse(success = true, message = "Semana passada autorizada no quadro.", data = weeklyBoardService.getBoard()))
+    }
+
+    @DeleteMapping("/week/window")
+    fun closeWeekWindow(): ResponseEntity<ApiResponse<WeeklyBoardResponse>> {
+        weekWindowService.close()
+        return ResponseEntity.ok(ApiResponse(success = true, message = "Quadro de volta à semana em vigor.", data = weeklyBoardService.getBoard()))
     }
 
     @GetMapping("/board")

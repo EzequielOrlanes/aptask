@@ -4,7 +4,7 @@ import { BrowserRouter as Router, Routes, Route, Navigate } from "react-router-d
 import Task from "./pages/Task.js";
 import Home from "./pages/Home.js";
 import Login from "./pages/Login.js";
-import { getWeeklyTasks, getWeeklyBoard, extendWeek, getResidents, getTrashStatus, updateResidentPresence, submitWeeklyDecision, createTask, updateTask, deleteTask, assignTrashResponsible, reportTrashHalf, reportTrashFull, reportTrashEmptied, getFines, createFine, markFinePaid, getAdminFines, deleteFine } from "./services/api";
+import { getWeeklyTasks, getWeeklyBoard, extendWeek, openWeekWindow, closeWeekWindow, getResidents, getTrashStatus, updateResidentPresence, submitWeeklyDecision, createTask, updateTask, deleteTask, assignTrashResponsible, reportTrashHalf, reportTrashFull, reportTrashEmptied, getFines, createFine, markFinePaid, getAdminFines, deleteFine } from "./services/api";
 import { ADMIN_TOKEN_KEY, ADMIN_SESSION_EXPIRED_EVENT } from "./services/axiosInstance";
 // Tema calmo e claro, carregado por último para valer em todas as telas.
 import "./style/Calmo.css";
@@ -130,6 +130,9 @@ function App() {
     await refreshTasks();
     return result;
   };
+  // Janela de semana passada: só muda o que o quadro mostra, não a rotação nem as tarefas.
+  const authorizeWeekWindow = async weekStart => setWeeklyBoard(await openWeekWindow(weekStart));
+  const resetWeekWindow = async () => setWeeklyBoard(await closeWeekWindow());
   const submitDecision = async (taskId, done) => {
     const updated = await submitWeeklyDecision(taskId, done);
     setWeeklyTasks(items => items.map(item => item.id === updated.id ? updated : item));
@@ -244,7 +247,7 @@ function App() {
 
   const homeProps = {
     loggedUser, setLoggedUser, tasks: currentTasks, board: weeklyBoard, residents, trashStatus, ready, isAdmin,
-    onSaveTask: saveTask, onDeleteTask: removeTask, onExtendWeek: prolongWeek, onAdminLogout: leaveAdminSession,
+    onSaveTask: saveTask, onDeleteTask: removeTask, onExtendWeek: prolongWeek, onOpenWeekWindow: authorizeWeekWindow, onCloseWeekWindow: resetWeekWindow, onAdminLogout: leaveAdminSession,
     onAssignTrash: assignTrash, onReportTrashHalf: notifyTrashHalf, onReportTrashFull: notifyTrashFull, onReportTrashEmptied: notifyTrashEmptied,
     adminFines, adminFinesLoading: !adminFinesReady, onDeleteFine: removeFine,
   };
